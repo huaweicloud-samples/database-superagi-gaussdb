@@ -10,7 +10,7 @@ TARGET_URL = sys.argv[1] if len(sys.argv) > 1 else \
 os.environ["DB_URL"] = TARGET_URL
 os.environ["ENCRYPTION_KEY"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 
-sys.path.insert(0, r"D:\workplace\code\SuperAGI\SuperAGI-0.0.14")
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker

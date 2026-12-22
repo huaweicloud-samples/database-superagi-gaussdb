@@ -3,12 +3,13 @@
 TARGET_URL 默认集中式 super_agi_test；EXPECTED_COMPAT 默认 'A'（集中式），
 分布式库 datcompatibility='ORA' 时显式传第二参数。
 """
+import os
 import sys
 from urllib.parse import unquote, urlparse
 
 from sqlalchemy import create_engine, text
 
-sys.path.insert(0, r"D:\workplace\code\SuperAGI\SuperAGI-0.0.14")
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 TARGET_URL = sys.argv[1] if len(sys.argv) > 1 else \
     "opengauss+psycopg2://superagi_test:GaussTest2026@127.0.0.1:5432/super_agi_test"

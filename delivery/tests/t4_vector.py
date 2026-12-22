@@ -10,7 +10,7 @@ import os
 import random
 import sys
 
-sys.path.insert(0, r"D:\workplace\code\SuperAGI\SuperAGI-0.0.14")
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 from sqlalchemy import text
 

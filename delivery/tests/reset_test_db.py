@@ -9,7 +9,7 @@ from urllib.parse import unquote, urlparse
 
 import psycopg2
 
-BASE_DIR = r"D:\workplace\code\SuperAGI\SuperAGI-0.0.14"
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TARGET_URL = sys.argv[1] if len(sys.argv) > 1 else \
     "opengauss+psycopg2://superagi_test:GaussTest2026@127.0.0.1:5432/super_agi_test"
 
@@ -31,6 +31,6 @@ print(f"dropped {len(tables)} tables")
 env = os.environ.copy()
 env["DB_URL"] = TARGET_URL
 env["ENCRYPTION_KEY"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-subprocess.run([os.path.join(BASE_DIR, ".venv-gauss", "Scripts", "alembic.exe"), "upgrade", "head"],
+subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"],
                cwd=BASE_DIR, env=env, check=True)
 print("migrations replayed to head")

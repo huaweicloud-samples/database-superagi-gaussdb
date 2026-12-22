@@ -12,7 +12,8 @@
 """
 from urllib.parse import quote, urlparse, urlunparse
 
-from sqlalchemy import Engine, event
+from sqlalchemy import Engine, event, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from superagi.config.config import get_config
 
@@ -42,6 +43,35 @@ def build_database_url() -> str:
 def escape_for_alembic_option(url: str) -> str:
     """alembic set_main_option 走 configparser 插值，% 必须双写。"""
     return url.replace("%", "%%")
+
+
+def ensure_distributed_alembic_version_table(connection) -> None:
+    """分布式 GaussDB 预建 REPLICATION 分布的 alembic_version 表。
+
+    分布式形态建表默认按首列（version_num）哈希分布，而分布键禁止
+    UPDATE，alembic 推进版本时的 UPDATE alembic_version 会报
+    "Distributed key cannot be updated"。集中式 pgxc_node 不存在或
+    至多 1 个节点，不受影响。已存在的版本表不动。
+    """
+    if connection.dialect.name != "opengauss":
+        return
+    try:
+        with connection.begin():
+            nodes = connection.execute(text("SELECT count(*) FROM pgxc_node")).scalar()
+    except SQLAlchemyError:
+        return  # 集中式/非 GaussDB 库无 pgxc_node
+    if not nodes or nodes <= 1:
+        return
+    with connection.begin():
+        exists = connection.execute(text(
+            "SELECT count(*) FROM information_schema.tables "
+            "WHERE table_schema = current_schema() AND table_name = 'alembic_version'"
+        )).scalar()
+        if not exists:
+            connection.execute(text(
+                "CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL PRIMARY KEY) "
+                "DISTRIBUTE BY REPLICATION"
+            ))
 
 
 def _escape_empty_strings(parameters):

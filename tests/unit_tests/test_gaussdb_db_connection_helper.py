@@ -1,3 +1,7 @@
+import contextlib
+
+import pytest
+
 from superagi.helper import db_connection_helper as h
 
 
@@ -67,6 +71,63 @@ def test_register_gaussdb_compat_replaces_empty_string_params():
         conn.execute(text("INSERT INTO t (v) VALUES (:v)"), {"v": ""})
         val = conn.execute(text("SELECT v FROM t")).scalar()
     assert val == " "
+
+
+class _FakeResult:
+    def __init__(self, value):
+        self._value = value
+
+    def scalar(self):
+        return self._value
+
+
+class _FakeConnection:
+    def __init__(self, dialect="opengauss", nodes=6, version_table_exists=0,
+                 topology_error=None):
+        self.dialect = type("D", (), {"name": dialect})()
+        self.nodes = nodes
+        self.version_table_exists = version_table_exists
+        self.topology_error = topology_error
+        self.sql = []
+
+    def begin(self):
+        return contextlib.nullcontext()
+
+    def execute(self, stmt):
+        sql = str(stmt)
+        self.sql.append(sql)
+        if "pgxc_node" in sql:
+            if self.topology_error:
+                raise self.topology_error
+            return _FakeResult(self.nodes)
+        if "information_schema.tables" in sql:
+            return _FakeResult(self.version_table_exists)
+        return _FakeResult(None)
+
+
+def test_distributed_precreates_replication_version_table():
+    conn = _FakeConnection(nodes=6, version_table_exists=0)
+    h.ensure_distributed_alembic_version_table(conn)
+    creates = [s for s in conn.sql if s.startswith("CREATE TABLE alembic_version")]
+    assert len(creates) == 1
+    assert "DISTRIBUTE BY REPLICATION" in creates[0]
+
+
+def test_distributed_skips_existing_version_table():
+    conn = _FakeConnection(nodes=6, version_table_exists=1)
+    h.ensure_distributed_alembic_version_table(conn)
+    assert not any(s.startswith("CREATE TABLE") for s in conn.sql)
+
+
+@pytest.mark.parametrize("conn", [
+    _FakeConnection(nodes=0),
+    _FakeConnection(nodes=1),
+    _FakeConnection(dialect="postgresql", nodes=6),
+    _FakeConnection(topology_error=h.SQLAlchemyError("no pgxc_node")),
+])
+def test_centralized_or_non_gaussdb_untouched(conn):
+    h.ensure_distributed_alembic_version_table(conn)
+    assert not any(s.startswith("CREATE TABLE") for s in conn.sql)
 
 
 def test_register_is_global_and_idempotent():

@@ -3,7 +3,8 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 from alembic import context
-from superagi.helper.db_connection_helper import build_database_url, escape_for_alembic_option
+from superagi.helper.db_connection_helper import (
+    build_database_url, escape_for_alembic_option, ensure_distributed_alembic_version_table)
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -70,6 +71,7 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
+        ensure_distributed_alembic_version_table(connection)
         context.configure(
             connection=connection, target_metadata=target_metadata
         )
